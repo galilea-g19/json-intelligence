@@ -253,3 +253,27 @@ def test_retry_after_is_rounded_up_to_whole_seconds(raw, expected):
 def test_client_ip_falls_back_when_unknown():
     assert client_ip(SimpleNamespace(client=None)) == "unknown"
     assert client_ip(SimpleNamespace(client=SimpleNamespace(host="9.9.9.9"))) == "9.9.9.9"
+
+
+def _request(headers=None, host="10.0.0.1"):
+    return SimpleNamespace(headers=headers or {}, client=SimpleNamespace(host=host))
+
+
+def test_client_ip_on_vercel_prefers_x_real_ip(monkeypatch):
+    monkeypatch.setattr(settings, "vercel", True)
+    request = _request({"x-real-ip": "1.2.3.4", "x-forwarded-for": "5.6.7.8"})
+
+    assert client_ip(request) == "1.2.3.4"
+
+
+def test_client_ip_on_vercel_falls_back_to_first_forwarded_ip(monkeypatch):
+    monkeypatch.setattr(settings, "vercel", True)
+
+    assert client_ip(_request({"x-forwarded-for": "5.6.7.8, 10.0.0.2"})) == "5.6.7.8"
+    assert client_ip(_request({})) == "10.0.0.1"
+
+
+def test_client_ip_ignores_proxy_headers_outside_vercel(monkeypatch):
+    monkeypatch.setattr(settings, "vercel", False)
+
+    assert client_ip(_request({"x-real-ip": "1.2.3.4"})) == "10.0.0.1"

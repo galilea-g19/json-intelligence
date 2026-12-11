@@ -2,9 +2,9 @@ import logging
 import sys
 from pathlib import Path
 
-# Create the logs directory if it doesn't exist
+from app.core.config import settings
+
 logs_dir = Path("logs")
-logs_dir.mkdir(exist_ok=True)
 
 def setup_logging():
     """Configure the application's logging system."""
@@ -26,15 +26,18 @@ def setup_logging():
     console_handler.setFormatter(log_format)
     console_handler.setLevel(logging.INFO)
 
-    # File handler (all levels)
-    file_handler = logging.FileHandler(logs_dir / "app.log", encoding="utf-8")
-    file_handler.setFormatter(log_format)
-    file_handler.setLevel(logging.DEBUG)
-
     # Configure the root logger
     root_logger.setLevel(logging.DEBUG)
     root_logger.addHandler(console_handler)
-    root_logger.addHandler(file_handler)
+
+    # File handler (all levels). Not on Vercel: its filesystem is read-only and
+    # the platform already collects stdout as runtime logs.
+    if not settings.vercel:
+        logs_dir.mkdir(exist_ok=True)
+        file_handler = logging.FileHandler(logs_dir / "app.log", encoding="utf-8")
+        file_handler.setFormatter(log_format)
+        file_handler.setLevel(logging.DEBUG)
+        root_logger.addHandler(file_handler)
 
     # Reduce noisy logs from third-party libraries
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)

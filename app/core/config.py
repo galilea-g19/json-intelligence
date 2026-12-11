@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     # on several instances. Unset or empty -> process memory (local, Docker, tests).
     redis_url: SecretStr | None = None
 
+    # Vercel sets VERCEL=1 in its functions (Issue #28). There the filesystem is
+    # read-only (logs go to stdout only) and the proxy overwrites X-Real-IP /
+    # X-Forwarded-For, so those headers can be trusted for the client IP.
+    vercel: bool = False
+
     model_config = SettingsConfigDict(
         env_file=".env", 
         env_file_encoding="utf-8", 
@@ -36,7 +41,8 @@ class Settings(BaseSettings):
 
     @property
     def is_production(self) -> bool:
-        return self.environment.strip().lower() == "production"
+        # Every Vercel deployment (production or preview) is publicly reachable.
+        return self.vercel or self.environment.strip().lower() == "production"
 
 
 settings = Settings()

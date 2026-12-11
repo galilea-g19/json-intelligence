@@ -33,7 +33,8 @@ Client IP
 ---------
 request.client.host. Behind a reverse proxy uvicorn rewrites it from
 X-Forwarded-For when the proxy is trusted via FORWARDED_ALLOW_IPS (set in the
-Dockerfile).
+Dockerfile). On Vercel (settings.vercel) the edge overwrites X-Real-IP and
+X-Forwarded-For with the real client IP, so those headers are read instead.
 """
 import logging
 import math
@@ -358,6 +359,13 @@ class ExplainRateLimiter:
 
 
 def client_ip(request: Request) -> str:
+    if settings.vercel:
+        real_ip = request.headers.get("x-real-ip", "").strip()
+        if real_ip:
+            return real_ip
+        forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if forwarded:
+            return forwarded
     return request.client.host if request.client else "unknown"
 
 

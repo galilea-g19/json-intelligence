@@ -97,3 +97,8 @@ def test_openapi_documents_routes_and_errors(client):
 
     explain_responses = paths["/api/v1/json/explain"]["post"]["responses"]
     assert {"200", "413", "422", "502"} <= set(explain_responses)
+
+
+def test_vercel_deployments_count_as_production():
+    assert Settings(_env_file=None, vercel=True).is_production is True
+    assert Settings(_env_file=None, vercel=False).is_production is False
