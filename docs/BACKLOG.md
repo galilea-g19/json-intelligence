@@ -412,10 +412,16 @@ da 404. La API de Python no se ejecuta.
 - Vercel define `VERCEL=1` → `settings.vercel`: logs solo a stdout (sistema de
   archivos de solo lectura), IP del cliente desde `X-Real-IP` /
   `X-Forwarded-For` (Vercel los sobrescribe) y `/test-env` → 404 en todo deploy
-- Redis: redis-py 8 aplica por defecto opciones TCP keepalive que el sandbox de
-  Vercel rechaza (`Error 16 ... Device or resource busy`) → `/explain` daba 503
-  (fail-closed). Se desactivan con `socket_keepalive=False`
-- `GROQ_API_KEY` configurada en Production; `REDIS_URL` viene de Upstash
+- Redis: desde las funciones de Vercel no se pudo abrir la conexión TCP a
+  Upstash (`Error 16 ... Device or resource busy`), así que `/explain` daba 503
+  (fail-closed). Desactivar las opciones TCP keepalive de redis-py no lo
+  resolvió. Solución: **API REST de Upstash por HTTPS** (`UpstashRestClient`,
+  con `httpx`), mismo script Lua vía `EVAL`. Orden: REST (`KV_REST_API_URL` /
+  `KV_REST_API_TOKEN`, o `UPSTASH_REDIS_REST_*`) → `REDIS_URL` por TCP →
+  memoria. Los tests del limitador corren también contra un Upstash REST
+  simulado sobre `fakeredis`
+- `GROQ_API_KEY` configurada en Production; las variables de Upstash vienen de
+  la integración del Marketplace
 
 ## Orden EPIC 8
 

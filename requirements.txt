@@ -9,4 +9,5 @@ pydantic==2.13.4
 pydantic-settings==2.14.1
 python-dotenv==1.2.2       # required by pydantic-settings to read .env
 groq==1.4.0
+httpx==0.28.1              # Upstash REST API for the rate-limit counters on Vercel (also used by groq)
 redis==8.1.0               # rate-limit counters when REDIS_URL is set (Vercel + Upstash)

@@ -7,6 +7,8 @@ import os
 # prioridad sobre el .env y deja el limitador en memoria. Va antes de importar
 # la app, que construye el limitador al importarse.
 os.environ["REDIS_URL"] = ""
+os.environ["KV_REST_API_URL"] = ""
+os.environ["UPSTASH_REDIS_REST_URL"] = ""
 from unittest.mock import MagicMock
 
 import pytest

@@ -12,8 +12,8 @@ can be dodged by changing IPs, and many legitimate visitors add up.
 
 Where the counters live
 -----------------------
-- **Redis** when settings.redis_url is set (Vercel injects REDIS_URL from the
-  Upstash integration). Required on Vercel: the API runs on several instances
+- **Redis** when the Upstash REST API is configured (KV_REST_API_URL /
+  KV_REST_API_TOKEN, used on Vercel) or settings.redis_url is set (TCP). Required on Vercel: the API runs on several instances
   that scale up and down, so per-process counters would each count on their
   own. The check-and-record is a single Lua script, so it is atomic: two
   simultaneous requests can't both take the last slot.
@@ -228,11 +228,6 @@ def make_redis_client(url: str, timeout: float = 2.0):
     redis-py retries failed connections several times by default, which would
     leave /explain hanging for seconds during a Redis outage before the 503.
     One quick retry covers a dropped connection without that wait.
-
-    socket_keepalive=False: redis-py 8 sets SO_KEEPALIVE plus TCP_KEEPIDLE /
-    TCP_KEEPINTVL / TCP_KEEPCNT on every socket by default, and Vercel's
-    function sandbox rejects them ("Error 16 ... Device or resource busy"),
-    so no connection could be opened. Short-lived functions don't need them.
     """
     import redis  # imported here so runs without Redis don't need to load it
     from redis.backoff import ExponentialBackoff
@@ -242,14 +237,70 @@ def make_redis_client(url: str, timeout: float = 2.0):
         url,
         socket_timeout=timeout,
         socket_connect_timeout=timeout,
-        socket_keepalive=False,
         health_check_interval=30,
         retry=Retry(ExponentialBackoff(cap=0.1, base=0.02), retries=1),
     )
 
 
+class UpstashRestError(Exception):
+    """The Upstash REST API answered with an error."""
+
+
+class UpstashRestClient:
+    """The few Redis operations RedisStore needs, over Upstash's REST API.
+
+    Each command is one HTTPS POST of a JSON array (["EVAL", script, ...]), so
+    no TCP connection to Redis is opened: Vercel functions could not open one
+    to Upstash ("Error 16 ... Device or resource busy"), while HTTPS works.
+    Same Lua script, so the check-and-record stays atomic.
+    """
+
+    def __init__(self, url: str, token: str, timeout: float = 2.0, transport=None) -> None:
+        import httpx  # installed with groq; imported here like redis
+
+        self._http = httpx.Client(
+            base_url=url.rstrip("/"),
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=timeout,
+            transport=transport,
+        )
+
+    def execute(self, *command):
+        response = self._http.post("/", json=[str(part) for part in command])
+        try:
+            body = response.json()
+        except ValueError:
+            response.raise_for_status()
+            raise UpstashRestError(f"non-JSON response (HTTP {response.status_code})")
+        if "error" in body:
+            raise UpstashRestError(body["error"])
+        response.raise_for_status()
+        return body["result"]
+
+    def register_script(self, script: str):
+        def run(keys, args):
+            return self.execute("EVAL", script, len(keys), *keys, *args)
+        return run
+
+    def scan_iter(self, match: str):
+        cursor = "0"
+        while True:
+            cursor, keys = self.execute("SCAN", cursor, "MATCH", match, "COUNT", 100)
+            yield from keys
+            if str(cursor) == "0":
+                return
+
+    def delete(self, key: str) -> None:
+        self.execute("DEL", key)
+
+
 def build_store():
-    """Redis when REDIS_URL is configured, memory otherwise."""
+    """Upstash REST if configured, else Redis over TCP if REDIS_URL is set,
+    else memory."""
+    if settings.upstash_rest_configured:
+        return RedisStore(UpstashRestClient(
+            settings.upstash_rest_url, settings.upstash_rest_token.get_secret_value()
+        ))
     if settings.redis_configured:
         return RedisStore(make_redis_client(settings.redis_url.get_secret_value()))
     return MemoryStore()

@@ -1,5 +1,5 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 
 class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
@@ -24,6 +24,20 @@ class Settings(BaseSettings):
     # on several instances. Unset or empty -> process memory (local, Docker, tests).
     redis_url: SecretStr | None = None
 
+    # Upstash REST API (HTTPS), preferred over redis_url when both are set.
+    # Vercel functions could not open the TCP connection to Upstash ("Error 16
+    # ... Device or resource busy"); plain HTTPS works there. The Vercel
+    # Upstash integration names them KV_REST_API_*; Upstash's own docs use
+    # UPSTASH_REDIS_REST_*. Either is accepted.
+    upstash_rest_url: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("KV_REST_API_URL", "UPSTASH_REDIS_REST_URL"),
+    )
+    upstash_rest_token: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_TOKEN"),
+    )
+
     # Vercel sets VERCEL=1 in its functions (Issue #28). There the filesystem is
     # read-only (logs go to stdout only) and the proxy overwrites X-Real-IP /
     # X-Forwarded-For, so those headers can be trusted for the client IP.
@@ -34,6 +48,13 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8", 
         extra="ignore"
     )
+
+    @property
+    def upstash_rest_configured(self) -> bool:
+        return bool(
+            self.upstash_rest_url and self.upstash_rest_url.strip()
+            and self.upstash_rest_token and self.upstash_rest_token.get_secret_value().strip()
+        )
 
     @property
     def redis_configured(self) -> bool:

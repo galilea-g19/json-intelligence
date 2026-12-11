@@ -1,7 +1,8 @@
 """Tests unitarios de app.core.rate_limit (issues #27 y #30).
 
 Reloj simulado: sin esperas reales. Cada test de comportamiento corre contra
-los DOS almacenes (memoria y Redis simulado con fakeredis): deben comportarse
+los almacenes (memoria, Redis simulado con fakeredis y la API REST de Upstash
+simulada sobre fakeredis): deben comportarse
 exactamente igual.
 """
 from types import SimpleNamespace
@@ -10,6 +11,7 @@ import fakeredis
 import pytest
 
 import app.core.rate_limit as rate_limit
+from tests import fake_upstash
 from app.core.config import settings
 from app.core.exceptions import RateLimitError
 from app.core.rate_limit import (
@@ -39,11 +41,13 @@ def clock():
     return FakeClock()
 
 
-@pytest.fixture(params=["memory", "redis"])
+@pytest.fixture(params=["memory", "redis", "upstash-rest"])
 def store(request):
     if request.param == "memory":
         return MemoryStore()
-    return RedisStore(fakeredis.FakeRedis())
+    if request.param == "redis":
+        return RedisStore(fakeredis.FakeRedis())
+    return RedisStore(fake_upstash.client())
 
 
 @pytest.fixture
