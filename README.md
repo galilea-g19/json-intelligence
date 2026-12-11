@@ -6,6 +6,8 @@ FastAPI · Pydantic · Groq (LLM) · vanilla JS demo UI
 
 [![Tests](https://github.com/galilea-g19/json-intelligence/actions/workflows/tests.yml/badge.svg)](https://github.com/galilea-g19/json-intelligence/actions/workflows/tests.yml)
 
+**Live demo:** <https://json-intelligence.vercel.app/ui/> · **Swagger:** <https://json-intelligence.vercel.app/docs>
+
 ---
 
 ## The problem
@@ -322,6 +324,8 @@ responses add a generic `message`.
 
 **Middleware ordering is intentional.** Request logging is added last so it wraps everything, including rejections from the size limit — a request refused with 413 still shows up in the log.
 
+**Deployed on Vercel as a FastAPI function.** `pyproject.toml` sets `tool.vercel.entrypoint = "app.main:app"` and repeats the pins from `requirements.txt` (a test keeps them in sync); `vercel.json` selects the FastAPI preset. Vercel sets `VERCEL=1`, and the app adapts: logs go to stdout only (read-only filesystem), the client IP comes from `X-Real-IP` / `X-Forwarded-For` (overwritten by Vercel's edge, so not spoofable), and `/test-env` is hidden on every deployment. The Redis client disables TCP keepalive options, which the function sandbox rejects.
+
 **The UI is served by the API.** Static files are mounted at `/ui`, so the demo's `fetch` calls are same-origin and the project needs no CORS configuration to be demoable.
 
 **Versioned routes from day one.** Everything lives under `/api/v1/json`, so a v2 can coexist rather than break clients.
@@ -337,7 +341,8 @@ json-intelligence/
 │   ├── core/
 │   │   ├── config.py               # Settings (.env) — keys and size limits
 │   │   ├── exceptions.py           # Domain errors + global handlers
-│   │   └── logging.py              # Console + file logging setup
+│   │   ├── logging.py              # Console + file logging setup (stdout only on Vercel)
+│   │   └── rate_limit.py           # /explain rate limit (memory or Redis)
 │   ├── middleware/
 │   │   ├── size_limit.py           # Rejects bodies over the limit (413)
 │   │   └── request_logging.py      # method, path, status, duration
@@ -357,6 +362,9 @@ json-intelligence/
 ├── docs/TESTING.md                 # Automated test plan (EPIC 7)
 ├── logs/app.log                    # Runtime log (created on first run)
 ├── requirements.txt
+├── pyproject.toml                  # Vercel entrypoint + same pinned dependencies
+├── vercel.json                     # FastAPI preset on Vercel
+├── .python-version                 # 3.14 (Vercel)
 ├── requirements-dev.txt            # pytest, pytest-cov, jsonschema
 ├── pytest.ini
 ├── Dockerfile                      # Multi-stage production image
@@ -384,7 +392,6 @@ Routes stay under `/api/v1`: there were no external consumers to keep on the old
 
 ## Roadmap
 
-- Live demo deployment
 - Schema export (download `.json`) from the UI
 - Authentication / API keys for clients
 - Saved analyses and history

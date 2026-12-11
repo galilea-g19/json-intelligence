@@ -234,6 +234,13 @@ def test_client_retries_only_once():
     assert retry.get_retries() == 1
 
 
+def test_client_does_not_set_tcp_keepalive_options():
+    # Vercel's sandbox rejects the TCP keepalive socket options (EBUSY).
+    client = make_redis_client("rediss://default:x@example.upstash.io:6379")
+
+    assert client.connection_pool.connection_kwargs["socket_keepalive"] is False
+
+
 # --- Caché local de bloqueos ---------------------------------------------------
 
 def test_blocked_ip_is_rejected_without_asking_the_store(clock):

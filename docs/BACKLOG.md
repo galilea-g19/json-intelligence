@@ -4,7 +4,7 @@ Original planning board for the project: epics, issues and the recommended
 order in which they were tackled. Kept out of the README so the README can
 stay a product/usage document.
 
-**Status:** EPIC 1-7 done (EPIC 7, automated tests: see [TESTING.md](./TESTING.md)). EPIC 8 (production readiness) in progress.
+**Status:** EPIC 1-8 done (EPIC 7, automated tests: see [TESTING.md](./TESTING.md)). Demo live at <https://json-intelligence.vercel.app/ui/>.
 
 ---
 
@@ -373,7 +373,7 @@ contaría por su cuenta (con 3 instancias, 12/min en vez de 4, y el tope global
 - CI: dos contenedores de la API contra un **Redis real** comparten el límite;
   con Redis apagado, `/explain` da 503 en pocos segundos y `/analyze` sigue en 200
 
-## Issue #28 — Deploy de la demo en Vercel
+## Issue #28 — Deploy de la demo en Vercel ✅
 
 **Contexto**
 
@@ -401,13 +401,29 @@ da 404. La API de Python no se ejecuta.
 - `/analyze` y `/schema` responden 200; `/explain` responde con la API key real
 - `/test-env` devuelve 404 y el rate limit funciona en producción
 
+**Resultado (dic. 2026):** demo en <https://json-intelligence.vercel.app/ui/>.
+
+- Preset **FastAPI** nativo (no `container`): `vercel.json` con
+  `"framework": "fastapi"`, `.python-version` 3.14 y `pyproject.toml` con
+  `tool.vercel.entrypoint = "app.main:app"` + las mismas dependencias fijadas
+  que `requirements.txt` (un test evita que se desincronicen)
+- Causa real de los 404 y del error `FASTAPI_ENTRYPOINT_NOT_FOUND`: el
+  **Root Directory** del proyecto estaba en `app/static`; se cambió a la raíz
+- Vercel define `VERCEL=1` → `settings.vercel`: logs solo a stdout (sistema de
+  archivos de solo lectura), IP del cliente desde `X-Real-IP` /
+  `X-Forwarded-For` (Vercel los sobrescribe) y `/test-env` → 404 en todo deploy
+- Redis: redis-py 8 aplica por defecto opciones TCP keepalive que el sandbox de
+  Vercel rechaza (`Error 16 ... Device or resource busy`) → `/explain` daba 503
+  (fail-closed). Se desactivan con `socket_keepalive=False`
+- `GROQ_API_KEY` configurada en Production; `REDIS_URL` viene de Upstash
+
 ## Orden EPIC 8
 
 1. ✅ #25 → deuda técnica (base limpia)
 2. ✅ #26 → Docker
 3. ✅ #27 → rate limiting (**antes** de publicar)
 4. ✅ #30 → contadores del rate limiting en Redis (requisito de Vercel)
-5. #28 → deploy en Vercel
+5. ✅ #28 → deploy en Vercel
 
 # 🔧 Mantenimiento planificado
 

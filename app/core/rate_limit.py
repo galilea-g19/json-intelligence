@@ -228,6 +228,11 @@ def make_redis_client(url: str, timeout: float = 2.0):
     redis-py retries failed connections several times by default, which would
     leave /explain hanging for seconds during a Redis outage before the 503.
     One quick retry covers a dropped connection without that wait.
+
+    socket_keepalive=False: redis-py 8 sets SO_KEEPALIVE plus TCP_KEEPIDLE /
+    TCP_KEEPINTVL / TCP_KEEPCNT on every socket by default, and Vercel's
+    function sandbox rejects them ("Error 16 ... Device or resource busy"),
+    so no connection could be opened. Short-lived functions don't need them.
     """
     import redis  # imported here so runs without Redis don't need to load it
     from redis.backoff import ExponentialBackoff
@@ -237,6 +242,7 @@ def make_redis_client(url: str, timeout: float = 2.0):
         url,
         socket_timeout=timeout,
         socket_connect_timeout=timeout,
+        socket_keepalive=False,
         health_check_interval=30,
         retry=Retry(ExponentialBackoff(cap=0.1, base=0.02), retries=1),
     )
