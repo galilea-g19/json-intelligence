@@ -364,7 +364,7 @@ json-intelligence/
 ├── requirements.txt
 ├── pyproject.toml                  # Vercel entrypoint + same pinned dependencies
 ├── vercel.json                     # FastAPI preset on Vercel
-├── .python-version                 # 3.14 (Vercel)
+├── .python-version                 # 3.12 on Vercel (outbound connections failed on 3.14)
 ├── requirements-dev.txt            # pytest, pytest-cov, jsonschema
 ├── pytest.ini
 ├── Dockerfile                      # Multi-stage production image
