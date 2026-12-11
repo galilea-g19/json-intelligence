@@ -1,0 +1,24 @@
+# Used by Vercel (Issue #28). requirements.txt stays the source for local
+# installs, CI and the Docker image; tests/unit/test_project_files.py fails if
+# the two dependency lists drift apart.
+
+[project]
+name = "json-intelligence"
+version = "2.0.0"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi==0.136.1",
+    "starlette==1.0.0",
+    "anyio==4.13.0",
+    "uvicorn[standard]==0.46.0",
+    "pydantic==2.13.4",
+    "pydantic-settings==2.14.1",
+    "python-dotenv==1.2.2",
+    "groq==1.4.0",
+    "redis==8.1.0",
+]
+
+# Explicit entrypoint: Vercel's automatic detection did not recognise
+# app/main.py (build error FASTAPI_ENTRYPOINT_NOT_FOUND).
+[tool.vercel]
+entrypoint = "app.main:app"
